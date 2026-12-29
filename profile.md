@@ -1,11 +1,7 @@
-# My profile (sample: replace with your own)
+# Ingredients (what can I make with these ingredeints)
 
-This repo is public, so do not put your phone number, email or home address here.
-
-- Name: Ali Sample
-- City: Islamabad, Pakistan (looking for remote work)
-- Looking for: junior Python or backend developer jobs
-- Skills: Python, SQL, Git, basic FastAPI
-- Projects: a small library API built with FastAPI and SQLite
-- Experience: 6 months of freelance Python scripting
-- Languages: Urdu, English
+- Egg
+- Cheese
+- 2 buns
+- 1 pattie
+- salad

@@ -1,4 +1,4 @@
-"""The three tools our job-hunting agent can use.
+"""The three tools ChefBot can use.
 
 A tool is just a Python function plus a description the model can read.
 The model never runs these itself. It asks us to run them (see agent.py).
@@ -10,47 +10,63 @@ from pathlib import Path
 
 import requests
 
-FOLDER = Path("applications")  # drafts and the tracker are saved here
+FOLDER = Path("meal_plans")  # saved recipes and the meal tracker are stored here
 
 
-def read_profile() -> str:
-    """Who am I? Skills and experience from profile.md."""
+def read_pantry() -> str:
+    """What is in my kitchen? Available ingredients and preferences from profile.md."""
     return Path("profile.md").read_text(encoding="utf-8")
 
 
-def search_jobs(keyword: str) -> str:
-    """Find live remote jobs open to people in Pakistan. Source: himalayas.app, free, no key needed."""
-    r = requests.get("https://himalayas.app/jobs/api/search",
-                     params={"q": keyword, "country": "PK"}, timeout=30)
+def search_recipes(ingredient: str) -> str:
+    """Find real recipes using a main ingredient. Source: themealdb.com, free, no key needed."""
+    r = requests.get("https://www.themealdb.com/api/json/v1/1/filter.php",
+                     params={"i": ingredient.strip()}, timeout=30)
     r.raise_for_status()
-    jobs = [j for j in r.json()["jobs"] if "18+" not in j["title"]][:6]  # few, to fit free model limits
-    if not jobs:
-        return "No jobs found. Try a shorter or more general keyword."
+    meals = (r.json().get("meals") or [])[:5]  # top 5, to fit free model limits
+    if not meals:
+        return f"No recipes found for '{ingredient}'. Try a simpler single ingredient like 'egg' or 'cheese'."
+
     lines = []
-    for j in jobs:
-        level = ", ".join(j.get("seniority") or ["not stated"])
-        lines.append(f"- {j['title']} at {j['companyName']} | level: {level} | {j['guid']}\n"
-                     f"  {(j.get('excerpt') or '')[:300]}")
-    return "Jobs open to Pakistan, from himalayas.app:\n" + "\n".join(lines)
+    for m in meals:
+        detail = requests.get("https://www.themealdb.com/api/json/v1/1/lookup.php",
+                              params={"i": m["idMeal"]}, timeout=30).json()
+        full = (detail.get("meals") or [{}])[0]
+        ingredients = [
+            f"{(full.get(f'strMeasure{i}') or '').strip()} {(full.get(f'strIngredient{i}') or '').strip()}".strip()
+            for i in range(1, 21)
+            if (full.get(f"strIngredient{i}") or "").strip()
+        ]
+        lines.append(
+            f"- {m['strMeal']} | category: {full.get('strCategory', 'N/A')} | "
+            f"https://www.themealdb.com/meal/{m['idMeal']}\n"
+            f"  Ingredients: {', '.join(ingredients)}\n"
+            f"  Steps: {(full.get('strInstructions') or '')[:280]}..."
+        )
+    return f"Recipes from themealdb.com using '{ingredient}':\n" + "\n".join(lines)
 
 
-def save_application(company: str, job_title: str, url: str, letter: str) -> str:
-    """Save a draft letter and add a row to the tracker. It does NOT send anything."""
+def save_meal_plan(recipe_name: str, category: str, url: str, recipe_card: str) -> str:
+    """Save a recipe card and add a row to the meal tracker."""
     FOLDER.mkdir(exist_ok=True)
-    name = re.sub(r"[^a-z0-9]+", "-", f"{company} {job_title}".lower()).strip("-")[:80]
-    (FOLDER / f"{name}.md").write_text(letter, encoding="utf-8")
+    name = re.sub(r"[^a-z0-9]+", "-", recipe_name.lower()).strip("-")[:80]
+    (FOLDER / f"{name}.md").write_text(recipe_card, encoding="utf-8")
     tracker = FOLDER / "tracker.csv"
     is_new = not tracker.exists()
     with tracker.open("a", newline="", encoding="utf-8") as f:
         row = csv.writer(f)
         if is_new:
-            row.writerow(["date", "company", "job", "url", "status"])
-        row.writerow([date.today(), company, job_title, url, "draft"])
-    return f"Saved applications/{name}.md and updated the tracker."
+            row.writerow(["date", "recipe", "category", "url", "status"])
+        row.writerow([date.today(), recipe_name, category, url, "planned"])
+    return f"Saved meal_plans/{name}.md and updated the tracker."
 
 
 # Name -> function. The agent looks tools up here.
-FUNCTIONS = {"read_profile": read_profile, "search_jobs": search_jobs, "save_application": save_application}
+FUNCTIONS = {
+    "read_pantry": read_pantry,
+    "search_recipes": search_recipes,
+    "save_meal_plan": save_meal_plan,
+}
 
 
 def describe(name, description, **arguments):
@@ -63,8 +79,12 @@ def describe(name, description, **arguments):
 
 
 TOOLS = [
-    describe("read_profile", "Read the user's skills, experience and what job they want."),
-    describe("search_jobs", "Search live remote jobs that are open to people in Pakistan.", keyword="One or two words, e.g. 'python'"),
-    describe("save_application", "Save a draft application letter and add it to the tracker. Does not send it.",
-             company="Company name", job_title="Job title", url="Link to the job", letter="The full draft letter"),
+    describe("read_pantry", "Read the user's available ingredients and food preferences from profile.md."),
+    describe("search_recipes", "Search free recipes on themealdb.com by one main ingredient.",
+             ingredient="One ingredient word, e.g. 'egg' or 'cheese'"),
+    describe("save_meal_plan", "Save a recipe card and log it in the meal tracker.",
+             recipe_name="Name of the chosen recipe",
+             category="Meal category (e.g. Breakfast, Beef, Vegetarian)",
+             url="TheMealDB link to the recipe",
+             recipe_card="The full Markdown recipe card with ingredients and cooking steps"),
 ]

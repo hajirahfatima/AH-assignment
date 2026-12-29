@@ -1,4 +1,4 @@
-"""A job-hunting agent: a model, three tools, and a loop.
+"""ChefBot: a model, three tools, and a loop.
 
 Run:  uv run agent.py
       uv run agent.py "your own question here"
@@ -16,11 +16,12 @@ load_dotenv()  # reads your key and model from the .env file
 client = OpenAI(api_key=os.environ["API_KEY"], base_url=os.environ["BASE_URL"], max_retries=4)
 MODEL = os.environ["MODEL"]
 
-RULES = """You help the user find a job. Read their profile, search for openings, and pick the best match.
-Draft one short, honest letter (under 150 words) for it and save it with save_application.
-Use only facts from the profile. Never invent skills or experience.
-Prefer jobs at the user's level. Say clearly if the job asks for more than they have.
-Finish with: the job you chose, its link, why it fits, and what is missing. Mention himalayas.app as the source."""
+RULES = """You are ChefBot, a helpful cooking assistant.
+1. Always call read_pantry first to check what ingredients the user has in profile.md.
+2. Call search_recipes using one or two key ingredients from their pantry (like 'egg' or 'cheese').
+3. Pick the best recipe match or suggest a meal using their pantry items. Clearly list what ingredients they already have and any extra ingredients they would need to buy.
+4. Save a clean, easy-to-follow recipe card (under 200 words) using save_meal_plan.
+5. Finish with: the recipe you chose, why it fits their pantry, what extra ingredients are missing, and mention TheMealDB as the source."""
 
 
 def run_agent(question: str, max_steps: int = 8) -> str:
@@ -61,7 +62,14 @@ def run_agent(question: str, max_steps: int = 8) -> str:
 
 
 if __name__ == "__main__":
-    default = "Find one job that fits my profile and draft an application for it."
+    default = "What can I cook using the ingredients in my profile?"
     question = " ".join(sys.argv[1:]) or default
     print("Q:", question, "\n")
     print("\nA:", run_agent(question))
+
+    RULES = """You are ChefBot, a helpful cooking assistant. Read the user's pantry in profile.md, search for recipes, and pick the best match.
+Choose the recipe that uses the MOST items from profile.md and requires the FEWEST extra ingredients.
+Draft one short, clear recipe card (under 180 words) for it and save it with save_meal_plan.
+Use ONLY the exact items written in profile.md under 'Ingredients you have' — never invent or assume extra pantry items.
+List any other recipe ingredients separately under 'Extra ingredients needed'.
+Finish with: the recipe you chose, its link, what you already have from profile.md, what is missing, and mention themealdb.com as the source."""
